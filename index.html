@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0a0e1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TechLearn" />
+  <meta name="description" content="KI-gestützte Lernapp für Physik & Technik" />
+  <title>TechLearn</title>
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- App Icon Fallback via SVG data URI for apple-touch-icon -->
+  <link rel="apple-touch-icon" href="icon.png" />
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #0a0e1a;
+      color: #e8eaf0;
+      font-family: 'DM Sans', 'Segoe UI', sans-serif;
+    }
+    #root { min-height: 100vh; }
+
+    .card { background: #131929; border: 1px solid #1e2d45; border-radius: 16px; transition: all 0.2s; cursor: pointer; }
+    .card:hover { border-color: #3b82f6; transform: translateY(-2px); box-shadow: 0 8px 32px rgba(59,130,246,0.15); }
+    .btn-primary { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; border: none; border-radius: 10px; padding: 12px 28px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(59,130,246,0.4); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-secondary { background: #1e2d45; color: #93c5fd; border: 1px solid #2d3f5a; border-radius: 10px; padding: 10px 22px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+    .btn-secondary:hover { background: #263552; }
+    .option-btn { width: 100%; background: #131929; border: 1.5px solid #1e2d45; border-radius: 12px; padding: 14px 18px; text-align: left; color: #e8eaf0; font-size: 15px; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; display: flex; align-items: center; gap: 12px; }
+    .option-btn:hover:not(.confirmed) { border-color: #3b82f6; background: #162035; }
+    .option-selected { border-color: #3b82f6 !important; background: #162035 !important; }
+    .option-correct { border-color: #22c55e !important; background: #0f2a1a !important; color: #86efac !important; }
+    .option-wrong { border-color: #ef4444 !important; background: #2a0f0f !important; color: #fca5a5 !important; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .progress-bar { height: 4px; background: #1e2d45; border-radius: 4px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #3b82f6, #60a5fa); transition: width 0.5s ease; }
+    .lesson-text { line-height: 1.8; font-size: 15px; color: #c9d1e8; white-space: pre-wrap; }
+    .filter-btn { padding: 6px 16px; border-radius: 20px; border: 1.5px solid #1e2d45; background: transparent; color: #93c5fd; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+    .filter-btn.active { background: #3b82f6; border-color: #3b82f6; color: white; }
+    .shimmer { background: linear-gradient(90deg, #131929 25%, #1e2d45 50%, #131929 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 8px; }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+    .score-ring { width: 110px; height: 110px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-direction: column; font-family: 'Space Mono', monospace; }
+    .nav-back { background: none; border: none; color: #93c5fd; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 6px; font-family: 'DM Sans', sans-serif; padding: 0; }
+    .nav-back:hover { color: white; }
+    .topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+    .flex-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .flex-col { display: flex; flex-direction: column; gap: 10px; }
+    .flex-center { display: flex; justify-content: center; align-items: center; }
+    .install-banner { background: #162035; border: 1px solid #1e2d45; border-radius: 12px; padding: 14px 18px; display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const topics = [
+  { id: 1, icon: "⚡", category: "Elektrotechnik", title: "Ohmsches Gesetz", difficulty: "Einsteiger" },
+  { id: 2, icon: "🔧", category: "Mechanik", title: "Newtonsche Gesetze", difficulty: "Einsteiger" },
+  { id: 3, icon: "🌡️", category: "Thermodynamik", title: "Wärmeübertragung", difficulty: "Mittel" },
+  { id: 4, icon: "💡", category: "Elektrotechnik", title: "Transformatoren", difficulty: "Mittel" },
+  { id: 5, icon: "🔩", category: "Mechanik", title: "Getriebe & Übersetzungen", difficulty: "Mittel" },
+  { id: 6, icon: "🌊", category: "Strömungslehre", title: "Bernoulli-Gleichung", difficulty: "Fortgeschritten" },
+  { id: 7, icon: "🔋", category: "Elektrotechnik", title: "Kondensatoren", difficulty: "Mittel" },
+  { id: 8, icon: "🧲", category: "Elektrotechnik", title: "Elektromagnetismus", difficulty: "Fortgeschritten" },
+  { id: 9, icon: "⚙️", category: "Mechanik", title: "Hebelgesetz & Drehmoment", difficulty: "Einsteiger" },
+  { id: 10, icon: "🔥", category: "Thermodynamik", title: "Carnot-Prozess", difficulty: "Fortgeschritten" },
+];
+
+const difficultyColor = { "Einsteiger": "#22c55e", "Mittel": "#f59e0b", "Fortgeschritten": "#ef4444" };
+const categoryColor = { "Elektrotechnik": "#3b82f6", "Mechanik": "#8b5cf6", "Thermodynamik": "#f97316", "Strömungslehre": "#06b6d4" };
+
+// ⚠️ REPLACE THIS WITH YOUR ANTHROPIC API KEY
+const API_KEY = "YOUR_API_KEY_HERE";
+
+async function callClaude(prompt, system) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": API_KEY,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 1000,
+      system,
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.content.map(b => b.text || "").join("");
+}
+
+function App() {
+  const [screen, setScreen] = useState("home");
+  const [selectedTopic, setSelectedTopic] = useState(null);
+  const [lessonContent, setLessonContent] = useState("");
+  const [quizData, setQuizData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [currentQ, setCurrentQ] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [score, setScore] = useState(0);
+  const [filter, setFilter] = useState("Alle");
+  const [error, setError] = useState("");
+  const [deferredPrompt, setDeferredPrompt] = useState(null);
+  const [showInstall, setShowInstall] = useState(false);
+
+  const categories = ["Alle", ...new Set(topics.map(t => t.category))];
+  const filtered = filter === "Alle" ? topics : topics.filter(t => t.category === filter);
+
+  useEffect(() => {
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      setShowInstall(true);
+    });
+  }, []);
+
+  async function installApp() {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === "accepted") setShowInstall(false);
+    }
+  }
+
+  async function loadLesson(topic) {
+    setSelectedTopic(topic);
+    setScreen("lesson");
+    setLoading(true);
+    setLessonContent("");
+    setError("");
+    try {
+      const text = await callClaude(
+        `Erkläre das Thema "${topic.title}" aus dem Bereich ${topic.category} auf Deutsch. Schwierigkeitsstufe: ${topic.difficulty}. Halte die Erklärung klar, anschaulich und praxisnah. Nutze kurze Absätze, Formeln wo sinnvoll (als Text, z.B. U = R × I), und ein konkretes Alltagsbeispiel. Maximal 250 Wörter.`,
+        "Du bist ein technischer Ausbilder der Luftfahrt- und Ingenieurswissenschaften. Erkläre Konzepte präzise, motivierend und verständlich. Antworte immer auf Deutsch."
+      );
+      setLessonContent(text);
+    } catch (e) {
+      setError("⚠️ Fehler beim Laden. Bitte API-Key prüfen.");
+    }
+    setLoading(false);
+  }
+
+  async function startQuiz() {
+    setScreen("quiz");
+    setLoading(true);
+    setCurrentQ(0);
+    setSelected(null);
+    setConfirmed(false);
+    setScore(0);
+    setError("");
+    try {
+      const raw = await callClaude(
+        `Erstelle 4 Multiple-Choice-Fragen zum Thema "${selectedTopic.title}" (${selectedTopic.category}). Gib nur JSON zurück, kein Markdown, kein Text davor oder danach. Format:
+[{"question":"Frage?","options":["A","B","C","D"],"correct":0,"explanation":"Kurze Erklärung."}]
+correct ist der 0-basierte Index der richtigen Antwort.`,
+        "Du bist ein technischer Prüfer. Erstelle präzise Multiple-Choice-Fragen auf Deutsch. Antworte NUR mit validem JSON."
+      );
+      const clean = raw.replace(/```json|```/g, "").trim();
+      setQuizData(JSON.parse(clean));
+    } catch (e) {
+      setError("⚠️ Fehler beim Laden der Fragen.");
+    }
+    setLoading(false);
+  }
+
+  function confirmAnswer() {
+    if (selected === null) return;
+    setConfirmed(true);
+    if (selected === quizData[currentQ].correct) setScore(s => s + 1);
+  }
+
+  function nextQuestion() {
+    const next = currentQ + 1;
+    if (next >= quizData.length) { setScreen("result"); }
+    else { setCurrentQ(next); setSelected(null); setConfirmed(false); }
+  }
+
+  function goHome() { setScreen("home"); setLessonContent(""); setQuizData(null); setError(""); }
+
+  const q = quizData?.[currentQ];
+  const totalQ = quizData?.length || 4;
+  const pct = Math.round((score / totalQ) * 100);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0a0e1a", color: "#e8eaf0", fontFamily: "'DM Sans', 'Segoe UI', sans-serif" }}>
+      {/* HEADER */}
+      <div style={{ background: "#0d1424", borderBottom: "1px solid #1e2d45", padding: "16px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "sticky", top: 0, zIndex: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontSize: 22 }}>🛠️</span>
+          <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 16, fontWeight: 700, color: "#60a5fa" }}>TechLearn</span>
+        </div>
+        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          {showInstall && (
+            <button className="btn-secondary" style={{ fontSize: 12, padding: "6px 14px" }} onClick={installApp}>
+              📲 Installieren
+            </button>
+          )}
+          {screen !== "home" && (
+            <button className="nav-back" onClick={goHome}>← Zurück</button>
+          )}
+        </div>
+      </div>
+
+      <div style={{ maxWidth: 720, margin: "0 auto", padding: "28px 20px" }}>
+
+        {/* HOME */}
+        {screen === "home" && (
+          <>
+            <div style={{ marginBottom: 28 }}>
+              <h1 style={{ fontFamily: "'Space Mono', monospace", fontSize: 24, fontWeight: 700, marginBottom: 8, lineHeight: 1.3 }}>
+                Technisches Wissen.<br />
+                <span style={{ color: "#3b82f6" }}>Schritt für Schritt.</span>
+              </h1>
+              <p style={{ color: "#64748b", fontSize: 14 }}>KI-gestützte Erklärungen + Quizfragen für Physik & Technik</p>
+            </div>
+
+            {/* iOS install hint */}
+            <div style={{ background: "#0d1424", border: "1px dashed #1e2d45", borderRadius: 12, padding: "12px 16px", marginBottom: 20, fontSize: 13, color: "#475569" }}>
+              📱 <strong style={{ color: "#64748b" }}>Auf Homescreen:</strong> Safari → Teilen → „Zum Home-Bildschirm" (iOS) oder „Installieren"-Button (Android/Chrome)
+            </div>
+
+            <div className="flex-row" style={{ marginBottom: 20 }}>
+              {categories.map(c => (
+                <button key={c} className={`filter-btn ${filter === c ? "active" : ""}`} onClick={() => setFilter(c)}>{c}</button>
+              ))}
+            </div>
+
+            <div className="topic-grid">
+              {filtered.map(topic => (
+                <div key={topic.id} className="card" style={{ padding: 20 }} onClick={() => loadLesson(topic)}>
+                  <div style={{ fontSize: 28, marginBottom: 12 }}>{topic.icon}</div>
+                  <span className="pill" style={{ background: categoryColor[topic.category] + "22", color: categoryColor[topic.category], marginBottom: 8, display: "inline-block" }}>
+                    {topic.category}
+                  </span>
+                  <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 8, lineHeight: 1.4 }}>{topic.title}</div>
+                  <span className="pill" style={{ background: difficultyColor[topic.difficulty] + "22", color: difficultyColor[topic.difficulty] }}>
+                    {topic.difficulty}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* LESSON */}
+        {screen === "lesson" && selectedTopic && (
+          <>
+            <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 24 }}>
+              <span style={{ fontSize: 36 }}>{selectedTopic.icon}</span>
+              <div>
+                <div style={{ display: "flex", gap: 8, marginBottom: 6 }}>
+                  <span className="pill" style={{ background: categoryColor[selectedTopic.category] + "22", color: categoryColor[selectedTopic.category] }}>{selectedTopic.category}</span>
+                  <span className="pill" style={{ background: difficultyColor[selectedTopic.difficulty] + "22", color: difficultyColor[selectedTopic.difficulty] }}>{selectedTopic.difficulty}</span>
+                </div>
+                <h2 style={{ fontFamily: "'Space Mono', monospace", fontSize: 18, fontWeight: 700 }}>{selectedTopic.title}</h2>
+              </div>
+            </div>
+
+            <div style={{ background: "#131929", border: "1px solid #1e2d45", borderRadius: 16, padding: 24, marginBottom: 24, minHeight: 180 }}>
+              {loading ? (
+                <>
+                  {[90, 75, 85, 60, 80].map((w, i) => (
+                    <div key={i} className="shimmer" style={{ height: 14, width: `${w}%`, marginBottom: 12 }} />
+                  ))}
+                </>
+              ) : error ? (
+                <p style={{ color: "#ef4444" }}>{error}</p>
+              ) : (
+                <p className="lesson-text">{lessonContent}</p>
+              )}
+            </div>
+
+            {!loading && !error && (
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                <button className="btn-primary" onClick={startQuiz}>📝 Quiz starten</button>
+                <button className="btn-secondary" onClick={() => loadLesson(selectedTopic)}>🔄 Neu laden</button>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* QUIZ */}
+        {screen === "quiz" && (
+          <>
+            {loading ? (
+              <div style={{ textAlign: "center", padding: 60 }}>
+                <div style={{ fontSize: 36, marginBottom: 16 }}>🧠</div>
+                <p style={{ color: "#64748b" }}>Fragen werden generiert…</p>
+              </div>
+            ) : error ? (
+              <div style={{ textAlign: "center", padding: 40 }}>
+                <p style={{ color: "#ef4444", marginBottom: 16 }}>{error}</p>
+                <button className="btn-secondary" onClick={startQuiz}>Nochmal versuchen</button>
+              </div>
+            ) : q && (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
+                  <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 13, color: "#64748b" }}>Frage {currentQ + 1} / {totalQ}</span>
+                  <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 13, color: "#22c55e" }}>{score} ✓</span>
+                </div>
+                <div className="progress-bar" style={{ marginBottom: 24 }}>
+                  <div className="progress-fill" style={{ width: `${(currentQ / totalQ) * 100}%` }} />
+                </div>
+
+                <div style={{ background: "#131929", border: "1px solid #1e2d45", borderRadius: 16, padding: 20, marginBottom: 18 }}>
+                  <p style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.6 }}>{q.question}</p>
+                </div>
+
+                <div className="flex-col" style={{ marginBottom: 18 }}>
+                  {q.options.map((opt, i) => {
+                    let cls = "option-btn" + (confirmed ? " confirmed" : "");
+                    if (confirmed) {
+                      if (i === q.correct) cls += " option-correct";
+                      else if (i === selected) cls += " option-wrong";
+                    } else if (i === selected) cls += " option-selected";
+                    return (
+                      <button key={i} className={cls} onClick={() => !confirmed && setSelected(i)}>
+                        <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 12, minWidth: 22, color: "#64748b" }}>{String.fromCharCode(65+i)}</span>
+                        <span style={{ flex: 1 }}>{opt}</span>
+                        {confirmed && i === q.correct && <span>✓</span>}
+                        {confirmed && i === selected && i !== q.correct && <span>✗</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {confirmed && q.explanation && (
+                  <div style={{ background: "#0f2235", border: "1px solid #1d4d7a", borderRadius: 12, padding: 16, marginBottom: 18 }}>
+                    <p style={{ fontSize: 14, color: "#93c5fd", lineHeight: 1.6 }}>
+                      <strong>💡 Erklärung:</strong> {q.explanation}
+                    </p>
+                  </div>
+                )}
+
+                {!confirmed ? (
+                  <button className="btn-primary" onClick={confirmAnswer} disabled={selected === null}>Antwort bestätigen</button>
+                ) : (
+                  <button className="btn-primary" onClick={nextQuestion}>
+                    {currentQ + 1 < totalQ ? "Nächste Frage →" : "Ergebnis sehen 🏁"}
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        {/* RESULT */}
+        {screen === "result" && (
+          <div style={{ textAlign: "center", paddingTop: 20 }}>
+            <div style={{ fontSize: 48, marginBottom: 12 }}>{pct >= 75 ? "🏆" : pct >= 50 ? "👍" : "📚"}</div>
+            <h2 style={{ fontFamily: "'Space Mono', monospace", fontSize: 22, marginBottom: 6 }}>Quiz abgeschlossen!</h2>
+            <p style={{ color: "#64748b", marginBottom: 28 }}>{selectedTopic?.title}</p>
+
+            <div style={{ display: "inline-flex", marginBottom: 20 }}>
+              <div className="score-ring" style={{ border: `5px solid ${pct >= 75 ? "#22c55e" : pct >= 50 ? "#f59e0b" : "#ef4444"}` }}>
+                <span style={{ fontSize: 26, fontWeight: 700, color: pct >= 75 ? "#22c55e" : pct >= 50 ? "#f59e0b" : "#ef4444" }}>{pct}%</span>
+                <span style={{ fontSize: 11, color: "#64748b" }}>{score}/{totalQ}</span>
+              </div>
+            </div>
+
+            <p style={{ marginBottom: 28, fontSize: 15, color: "#93c5fd" }}>
+              {pct >= 75 ? "Ausgezeichnet! Du hast das Thema verstanden." : pct >= 50 ? "Gut gemacht! Lies die Erklärung nochmal durch." : "Kein Problem — nochmal die Lektion anschauen!"}
+            </p>
+
+            <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+              <button className="btn-primary" onClick={startQuiz}>🔄 Wiederholen</button>
+              <button className="btn-secondary" onClick={() => setScreen("lesson")}>📖 Lektion</button>
+              <button className="btn-secondary" onClick={goHome}>🏠 Startseite</button>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+
+<!-- Service Worker Registration -->
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
